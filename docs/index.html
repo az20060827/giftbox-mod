@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GiftBox · 神秘礼盒 — Insaniquarium Mod</title>
+<meta name="description" content="GiftBox: a mystery gift box mod for Insaniquarium. Press G in the tank, pay 150 shells, get a random fish, pet, alien or coins.">
+<link rel="icon" href="assets/menuicon.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<header class="topbar">
+  <div class="wrap">
+    <a class="brand" href="#top"><img src="assets/menuicon.png" alt="GiftBox"><span>GiftBox</span></a>
+    <div class="spacer"></div>
+    <nav class="nav">
+      <a href="#how"><span class="zh">玩法</span><span class="en">Gameplay</span></a>
+      <a href="#install"><span class="zh">安装</span><span class="en">Install</span></a>
+      <a href="#download"><span class="zh">下载</span><span class="en">Download</span></a>
+      <a href="#config"><span class="zh">配置</span><span class="en">Config</span></a>
+    </nav>
+    <div class="lang-switch" role="group" aria-label="Language">
+      <button type="button" data-set-lang="zh">中文</button>
+      <button type="button" data-set-lang="en">EN</button>
+    </div>
+  </div>
+</header>
+
+<main id="top">
+
+<section class="hero">
+  <div class="wrap hero-grid">
+    <div>
+      <span class="eyebrow">Insaniquarium Mod</span>
+      <h1>
+        <span class="zh">神秘<em>礼盒</em></span>
+        <span class="en">Mystery <em>GiftBox</em></span>
+      </h1>
+      <p class="lead">
+        <span class="zh">在鱼缸里按一下 G，花 150 贝壳掉下一个礼盒。盒子落地打开，随机开出鱼、宠物、金币，偶尔还会开出海怪。</span>
+        <span class="en">Press G in the tank and spend 150 shells to drop a mystery box. It lands, pops open, and gives a random fish, pet, coins — or an alien.</span>
+      </p>
+      <div class="btn-row">
+        <a class="btn btn-gold" href="https://github.com/az20060827/giftbox-mod/releases">
+          <span class="zh">下载最新版</span><span class="en">Download latest</span>
+        </a>
+        <a class="btn btn-ghost" href="https://github.com/az20060827/giftbox-mod">
+          <span class="zh">GitHub 源码</span><span class="en">GitHub source</span>
+        </a>
+      </div>
+    </div>
+    <div class="hero-art">
+      <div class="glow"></div>
+      <img class="main" src="assets/gift_open.png" alt="Gift box opening">
+    </div>
+  </div>
+</section>
+
+<section id="how">
+  <div class="wrap">
+    <h2><span class="dot"></span>
+      <span class="zh">基础玩法</span>
+      <span class="en">How it plays</span>
+    </h2>
+    <div class="grid-3">
+      <div class="card feat">
+        <h4><span class="zh">1. 按 G</span><span class="en">1. Press G</span></h4>
+        <p>
+          <span class="zh">在鱼缸里按 <code>G</code>，或点左上角 ModMenu 的礼盒按钮。</span>
+          <span class="en">Press <code>G</code> in the tank, or click the gift button on the ModMenu bar.</span>
+        </p>
+      </div>
+      <div class="card feat">
+        <h4><span class="zh">2. 花 150 贝壳</span><span class="en">2. Pay 150 shells</span></h4>
+        <p>
+          <span class="zh">每次触发扣 150 贝壳；钱不够时不会掉盒子，只响提示音。</span>
+          <span class="en">Each trigger costs 150 shells. Not enough money? No box, just the buzzer.</span>
+        </p>
+      </div>
+      <div class="card feat">
+        <h4><span class="zh">3. 开盒拿奖励</span><span class="en">3. Open the box</span></h4>
+        <p>
+          <span class="zh">礼盒落下后自动打开，随机给鱼、宠物、外星人或金币。</span>
+          <span class="en">The box falls and opens itself, dropping a fish, pet, alien or coins.</span>
+        </p>
+      </div>
+    </div>
+
+    <div class="grid-2" style="margin-top:18px">
+      <div class="card">
+        <h3><span class="zh">能开出什么</span><span class="en">What drops</span></h3>
+        <table>
+          <tr>
+            <td><span class="zh"><b>鱼</b> — 8 种，便宜的常见、贵的稀有</span><span class="en"><b>Fish</b> — 8 types; cheap ones common, pricey ones rare</span></td>
+          </tr>
+          <tr>
+            <td><span class="zh"><b>宠物</b> — 24 种随机</span><span class="en"><b>Pets</b> — any of the 24</span></td>
+          </tr>
+          <tr>
+            <td><span class="zh"><b>外星人</b> — 8 种，是坏东西，会吃鱼</span><span class="en"><b>Aliens</b> — 8 types, a bad drop that eats fish</span></td>
+          </tr>
+          <tr>
+            <td><span class="zh"><b>金币</b> — 银币到宝箱，一次爆一小把</span><span class="en"><b>Coins</b> — silver to chests, in a small burst</span></td>
+          </tr>
+          <tr>
+            <td><span class="zh"><b>头奖</b> — 罕见，一次爆 5 个宝箱</span><span class="en"><b>Jackpot</b> — rare, bursts 5 chests</span></td>
+          </tr>
+        </table>
+      </div>
+      <div class="card">
+        <img class="shot" src="assets/shot_ingame_drop.png" alt="Gift box in the tank">
+        <div class="shot-cap">
+          <span class="zh">鱼缸里的礼盒按钮与开盒后的鱼群</span>
+          <span class="en">The gift button in the tank and a burst of fish</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="install">
+  <div class="wrap">
+    <h2><span class="dot"></span>
+      <span class="zh">安装</span>
+      <span class="en">Install</span>
+    </h2>
+    <div class="card">
+      <ol class="steps">
+        <li>
+          <b><span class="zh">装加载器</span><span class="en">Install the loader</span></b><br>
+          <span class="muted">
+            <span class="zh">把 <code>loader_wsock32.dll</code> 改名成 <code>wsock32.dll</code>，放到游戏根目录（和 exe 同目录）。</span>
+            <span class="en">Rename <code>loader_wsock32.dll</code> to <code>wsock32.dll</code> and put it in the game root, next to the exe.</span>
+          </span>
+        </li>
+        <li>
+          <b><span class="zh">放入 mod</span><span class="en">Add the mod</span></b><br>
+          <span class="muted">
+            <span class="zh">把 <code>mod.dll</code>、<code>mod.txt</code>、<code>mod.ini</code> 放进 <code>&lt;游戏目录&gt;\mods\GiftBox\</code>。</span>
+            <span class="en">Put <code>mod.dll</code>, <code>mod.txt</code> and <code>mod.ini</code> into <code>&lt;game&gt;\mods\GiftBox\</code>.</span>
+          </span>
+        </li>
+        <li>
+          <b><span class="zh">（可选）装 ModMenu</span><span class="en">(Optional) ModMenu</span></b><br>
+          <span class="muted">
+            <span class="zh">想要屏幕上的礼盒按钮，再装 <a href="https://github.com/az20060827/modmenu-mod">ModMenu</a>。</span>
+            <span class="en">Want the on-screen gift button? Also install <a href="https://github.com/az20060827/modmenu-mod">ModMenu</a>.</span>
+          </span>
+        </li>
+        <li>
+          <b><span class="zh">启动游戏</span><span class="en">Launch</span></b><br>
+          <span class="muted">
+            <span class="zh">进鱼缸按 G 即可。中文版、英文版都支持。</span>
+            <span class="en">Enter the tank and press G. Works on both CN and EN editions.</span>
+          </span>
+        </li>
+      </ol>
+      <div class="note cyan">
+        <span class="zh"><b>卸载：</b>删除 <code>mods\GiftBox\</code> 文件夹即可。</span>
+        <span class="en"><b>Uninstall:</b> delete the <code>mods\GiftBox\</code> folder.</span>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="download">
+  <div class="wrap">
+    <h2><span class="dot"></span>
+      <span class="zh">下载</span>
+      <span class="en">Download</span>
+    </h2>
+    <div class="grid-2">
+      <div class="card">
+        <h3>GiftBox</h3>
+        <p>
+          <span class="zh">到 GitHub Releases 下载 <code>GiftBox-v7.9.zip</code>，内含 <code>mod.dll</code>、<code>mod.txt</code>、<code>mod.ini</code> 与加载器。</span>
+          <span class="en">Get <code>GiftBox-v7.9.zip</code> from GitHub Releases — it contains <code>mod.dll</code>, <code>mod.txt</code>, <code>mod.ini</code> and the loader.</span>
+        </p>
+        <div class="btn-row">
+          <a class="btn btn-cyan" href="https://github.com/az20060827/giftbox-mod/releases">
+            <span class="zh">打开 Releases</span><span class="en">Open Releases</span>
+          </a>
+        </div>
+      </div>
+      <div class="card">
+        <h3><span class="zh">相关链接</span><span class="en">Related</span></h3>
+        <p>
+          <span class="zh">通用按钮框架：<a href="https://github.com/az20060827/modmenu-mod">modmenu-mod</a><br>MOD 加载器：<a href="https://github.com/az20060827/insaniquarium-mod-loader">insaniquarium-mod-loader</a></span>
+          <span class="en">Button framework: <a href="https://github.com/az20060827/modmenu-mod">modmenu-mod</a><br>MOD loader: <a href="https://github.com/az20060827/insaniquarium-mod-loader">insaniquarium-mod-loader</a></span>
+        </p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="config">
+  <div class="wrap">
+    <h2><span class="dot"></span>
+      <span class="zh">配置</span>
+      <span class="en">Config</span>
+    </h2>
+    <p class="sub">
+      <span class="zh">改 <code>mods\GiftBox\mod.ini</code>，保存后重启游戏生效。只列常用几项：</span>
+      <span class="en">Edit <code>mods\GiftBox\mod.ini</code> and restart the game. The common keys:</span>
+    </p>
+    <div class="card">
+      <table>
+        <tr>
+          <td><code>[General] HotKeyVk</code></td>
+          <td><span class="zh">热键，默认 71 = G 键</span><span class="en">Hotkey, default 71 = G</span></td>
+        </tr>
+        <tr>
+          <td><code>[General] GiftsPerPress</code></td>
+          <td><span class="zh">每次掉几个盒子，默认 1</span><span class="en">Boxes per trigger, default 1</span></td>
+        </tr>
+        <tr>
+          <td><code>[Drops] Fish / Pets / Aliens / Money</code></td>
+          <td><span class="zh">四类奖励开关，1 开 0 关</span><span class="en">Reward family switches, 1 on / 0 off</span></td>
+        </tr>
+        <tr>
+          <td><code>[Weights] FishWeight / PetWeight / AlienWeight / MoneyWeight</code></td>
+          <td><span class="zh">各类奖励的权重，越大越常出</span><span class="en">Family weights, higher = more common</span></td>
+        </tr>
+        <tr>
+          <td><code>[Coins] CoinBurstMin / CoinBurstMax</code></td>
+          <td><span class="zh">一次爆多少个金币</span><span class="en">Coins per money drop</span></td>
+        </tr>
+        <tr>
+          <td><code>[Coins] Types</code></td>
+          <td><span class="zh">允许的币种，越贵越少见</span><span class="en">Allowed coin types, pricier = rarer</span></td>
+        </tr>
+        <tr>
+          <td><code>[Jackpot] JackpotChance / JackpotStep</code></td>
+          <td><span class="zh">头奖概率与每次累加</span><span class="en">Jackpot base chance and step</span></td>
+        </tr>
+      </table>
+      <div class="note">
+        <span class="zh">日志在 <code>&lt;游戏目录&gt;\logs\giftbox_YYYYMMDD_HHMMSS.log</code>，遇到问题时附上日志即可。</span>
+        <span class="en">Logs are at <code>&lt;game&gt;\logs\giftbox_YYYYMMDD_HHMMSS.log</code>; attach one when reporting an issue.</span>
+      </div>
+    </div>
+  </div>
+</section>
+
+</main>
+
+<footer>
+  <div class="wrap">
+    <span>
+      <span class="zh">GiftBox · 作者 az20060827 · 怪怪水族箱 / Insaniquarium 社区模组</span>
+      <span class="en">GiftBox · by az20060827 · community mod for Insaniquarium</span>
+    </span>
+    <a class="totop" href="#top"><span class="zh">回到顶部 ↑</span><span class="en">Back to top ↑</span></a>
+  </div>
+</footer>
+
+<script>
+(function () {
+  var root = document.documentElement;
+  function setLang(lang) {
+    root.setAttribute('data-lang', lang);
+    root.setAttribute('lang', lang === 'zh' ? 'zh-CN' : 'en');
+    try { localStorage.setItem('lang', lang); } catch (e) {}
+    document.querySelectorAll('[data-set-lang]').forEach(function (b) {
+      b.classList.toggle('active', b.getAttribute('data-set-lang') === lang);
+    });
+  }
+  var saved = null;
+  try {
+    var q = new URLSearchParams(location.search).get('lang');
+    if (q === 'zh' || q === 'en') saved = q;
+  } catch (e) {}
+  if (!saved) { try { saved = localStorage.getItem('lang'); } catch (e) {} }
+  if (!saved) saved = (navigator.language || '').toLowerCase().indexOf('zh') === 0 ? 'zh' : 'en';
+  setLang(saved === 'en' ? 'en' : 'zh');
+  document.querySelectorAll('[data-set-lang]').forEach(function (b) {
+    b.addEventListener('click', function () { setLang(b.getAttribute('data-set-lang')); });
+  });
+})();
+</script>
+
+</body>
+</html>

@@ -1,0 +1,2 @@
+MOD: GiftBox (神秘礼盒)
+https://github.com/az20060827/giftbox-mod
