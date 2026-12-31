@@ -222,6 +222,17 @@ static u32 GetMode()        { u32 app = AppGlobal(); return app ? Rd32(app + g_g
 static u32 GetProfile()     { u32 app = AppGlobal(); return app ? Rd32(app + g_gp->OFF_PROFILE) : 0; }
 static u32 GetStoreScreen() { u32 app = AppGlobal(); return app ? Rd32(app + g_gp->OFF_STORE) : 0; }
 
+// v7.10: Board::mPause (u8) - the game sets it when the player is in the
+// ESC pause menu or the window is in the background (update counter stops).
+static u32 BoardPaused() {
+    u32 b = GetBoard();
+    if (!b) return 0;
+    unsigned char p = 0;
+    __try { p = *(volatile unsigned char*)(uintptr_t)(b + g_gp->OFF_BOARD_PAUSE); }
+    __except (EXCEPTION_EXECUTE_HANDLER) { p = 0; }
+    return p ? 1u : 0u;
+}
+
 // LCG - avoid CRT rand (shared CRT state with the game)
 static u32 g_seed;
 static u32 MyRand() { g_seed = g_seed * 1664525u + 1013904223u; return g_seed >> 8; }
@@ -548,6 +559,16 @@ static BOOL FindGameWindow() {
     }, (LPARAM)&ctx);
     g_hwnd = ctx.found;
     return g_hwnd != 0;
+}
+
+// v7.10: only drop gift boxes while the game window owns the foreground
+// (an owned dialog of the game counts as the game).
+static BOOL GameIsForeground() {
+    if (!g_hwnd || !IsWindow(g_hwnd)) return FALSE;
+    HWND fg = GetForegroundWindow();
+    if (!fg) return FALSE;
+    if (fg == g_hwnd) return TRUE;
+    return GetAncestor(fg, GA_ROOTOWNER) == g_hwnd;
 }
 
 static void InstallSpawnTable() {
@@ -1283,6 +1304,14 @@ static void TickGifts() {
         g_lastTick = now;
         return;
     }
+    // v7.10: paused (ESC pause menu / game in background) - freeze the
+    // falling boxes and hide the overlay; spawning is blocked while paused
+    if (BoardPaused()) {
+        if (g_ov && IsWindow(g_ov) && IsWindowVisible(g_ov))
+            PostMessageA(g_ov, WM_GB_VIS, 0, 0);
+        g_lastTick = now;
+        return;
+    }
     // in-tank: make sure the overlay is visible again
     if (g_ov && IsWindow(g_ov) && !IsWindowVisible(g_ov))
         PostMessageA(g_ov, WM_GB_VIS, 1, 0);
@@ -1380,11 +1409,11 @@ static void RepositionOverlay() {
         cur.left == r.left && cur.top == r.top &&
         cur.right == r.right && cur.bottom == r.bottom)
         return;
-    SetWindowPos(g_ov, HWND_TOPMOST,
+    SetWindowPos(g_ov, NULL,
                  g_clientRect.left, g_clientRect.top,
                  g_clientRect.right - g_clientRect.left,
                  g_clientRect.bottom - g_clientRect.top,
-                 SWP_NOACTIVATE);
+                 SWP_NOZORDER | SWP_NOACTIVATE);
 }
 
 // follow the game window pixel-for-pixel
@@ -1533,6 +1562,8 @@ static void SpawnGiftFlow(const char* src) {
     if (!board) { LOGS("CLICK", "no board yet"); return; }
     if (mode == 5) { LOGS("CLICK", "virtual tank - gift disabled"); return; }
     if (store)   { LOGS("CLICK", "store open - gift disabled"); return; }
+    if (BoardPaused())    { LOGS("CLICK", "game paused - gift disabled"); return; }
+    if (!GameIsForeground()) { LOGS("CLICK", "game not foreground - gift disabled"); return; }
     // v6.9.3: each box costs 150 shells - paid ONLY when a slot is
     // actually secured (early no-slot presses must not be charged).
     // Profile shells live at [profile+0x48].
@@ -1609,6 +1640,10 @@ static LRESULT CALLBACK LLKeyProc(int code, WPARAM wp, LPARAM lp) {
     if (code == HC_ACTION && wp == WM_KEYUP && lp) {
         const KBDLLHOOKSTRUCT* k = (const KBDLLHOOKSTRUCT*)lp;
         if (k->vkCode == (DWORD)g_cfg.hotKeyVk && !(k->flags & LLKHF_INJECTED)) {
+            // v7.10: ignore G while another app owns the foreground or the
+            // game is paused (menu / background)
+            if (!GameIsForeground() || BoardPaused())
+                return CallNextHookEx(g_llHook, code, wp, lp);
             LOGS("CLICK", "hotkey keyup vk=%02X -> spawn request", (unsigned)k->vkCode);
             InterlockedExchange(&g_spawnReq, 1);
             PostThreadMessageA(g_workerTid, WM_APP + 7, 0, 0);

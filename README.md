@@ -20,11 +20,11 @@
 
 非官方同人项目。本项目与 PopCap Games、EA 及其授权方无关，也未获其认可。*Insaniquarium* 及其美术、名称和商标归其所有者所有（© PopCap Games / EA）。本项目**不包含任何游戏文件：你需要自己持有正版游戏。**
 
-> **状态：版本 v7.9（最近测试日期：2026-12-29），测试平台 Windows 11（x86）。** 同一个 `mod.dll` 支持中文版与英文版。下面「状态」一节的表格说明具体测了什么。
+> **状态：版本 v7.9（最近测试日期：2027-01-01），测试平台 Windows 11（x86）。** 同一个 `mod.dll` 支持中文版与英文版。下面「状态」一节的表格说明具体测了什么。
 
 ## 状态
 
-测试平台：Windows 11；最近一次测试日期：2026-12-29。
+测试平台：Windows 11；最近一次测试日期：2027-01-01。
 
 | | |
 |---|---|
@@ -34,10 +34,14 @@
 | ModMenu 屏幕按钮（`$150`） | 已测试（2026-12-29） |
 | 热键与数值配置（`mod.ini`） | 已测试（2026-12-29） |
 | 同时多个礼盒（上限 4） | 已测试（2026-12-29） |
+| 暂停 / 最小化到后台时不投放、不扣贝壳 | 已测试（2027-01-01） |
+| 暂停时礼盒 overlay 隐藏、动画冻结 | 已测试（2027-01-01） |
+| 不再全局置顶，其他窗口可盖住 | 已测试（2027-01-01） |
 
 已知限制：
 
-- 只在**鱼缸**里生效：虚拟缸、商店界面打开时不响应热键，按钮也不显示。
+- 只在**鱼缸**里生效：虚拟缸、商店界面打开时不响应热键，按钮也不显示；游戏暂停、最小化或切到别的程序时也不响应（`G` 与 ModMenu 按钮都不掉盒、不扣贝壳），礼盒 overlay 隐藏。
+- 礼盒 overlay 是游戏窗口的从属窗口，不设全局置顶：其他程序窗口和游戏自己的弹窗能盖住它。
 - 同时最多 4 个礼盒（`GIFT_MAX 4`）；没有空盒槽时不掉盒，也不扣贝壳（只有抢到空槽才扣 150）。
 - 依赖通用加载器（`wsock32.dll`）才能加载，不能单独放进游戏目录。
 - 屏幕按钮需要另装 ModMenu；不装时只有 `G` 热键。
@@ -93,6 +97,8 @@ Mod 是运行在游戏进程里的程序：只安装你信任的人做的 Mod。
 - **奖励**：鱼 8 种（按价格自动分配权重）、宠物 24 种、海怪 8 种（负面掉落，会吃鱼）、金币爆发（银币到宝箱）、头奖（一次 5 个宝箱，罕见）。
 - **配置**：`HotKeyVk`、`GiftsPerPress`（1–8）、`KeepFedMode`、`HungerIgnoreAliens`；`[Drops]` 四类开关；`[Weights]` 各类权重；`[Coins]` 数量与币种；`[Jackpot]` 概率。每项含义写在 `mod.ini` 的注释里。
 - **屏幕按钮**：装了 ModMenu 后，鱼缸左上角多一个 `$150` 礼盒按钮，点它等同按 `G`。
+- **暂停/前台保护**：游戏暂停、最小化或切到其他程序时不掉盒也不扣贝壳；暂停时礼盒 overlay 隐藏。
+- **遮挡与层级**：overlay 是游戏窗口的从属窗口（owner），不设全局置顶，其他程序窗口能盖住它。
 - **双版本**：中文版与英文版共用同一个 `mod.dll`。
 - **日志**：每次运行写独立日志，带崩溃捕获（SEH）与阶段标记。
 - **在线介绍页**：[az20060827.github.io/giftbox-mod](https://az20060827.github.io/giftbox-mod/)（网页内切换中/英文）。
@@ -124,9 +130,11 @@ build.bat
 - **饥饿补丁**：`HungerIgnoreAliens=1` 时按地址表对 14 处饥饿判断点做字节修改；默认关闭。
 - **与 ModMenu 的接口**：`include/modmenu_api.h` 定义共享内存布局；GiftBox 启动时用按钮编号（trigger）6、价格 `$150` 和 58×60 图标注册，之后轮询点击。
 
+- **暂停与前台判断**：投放前检查 `Board::mPause`（中文版 `Board+0xAC` / 英文版 `Board+0x94`）和游戏是否在前台（`GetForegroundWindow()` 的 root owner 是否等于游戏窗口），任一不满足即拒绝；键盘钩子同样先过滤。overlay 不设 `WS_EX_TOPMOST`，以游戏窗口为 owner。
+
 ## 路线图
 
-已完成：v1–v4 礼盒动画与原生掉落；v5 配置项；v6 按游戏商店价格定稀有度权重、keep-fed 选项；v7.7 中英双版本；v7.8 独立日志；v7.9 每次启动写一个日志文件。接下来：[待补充：后续计划]。
+已完成：v1–v4 礼盒动画与原生掉落；v5 配置项；v6 按游戏商店价格定稀有度权重、keep-fed 选项；v7.7 中英双版本；v7.8 独立日志；v7.9 每次启动写一个日志文件；本版修复：暂停或切后台不投放、去掉全局置顶、暂停时隐藏礼盒 overlay。接下来：[待补充：后续计划]。
 
 ## 相关项目
 
@@ -179,11 +187,11 @@ MIT（[LICENSE](LICENSE)），只覆盖本项目的源码、工具和文档；�
 
 Unofficial fan project. Not affiliated with or endorsed by PopCap Games, EA, or their licensors. *Insaniquarium*, its art, names, and trademarks belong to their owners (© PopCap Games / EA). This project **contains no game files: you need your own licensed copy of the game.**
 
-> **Status: version v7.9 (last tested 2026-12-29), tested on Windows 11 (x86).** The same `mod.dll` supports the Chinese and English editions. The table under "Status" says what was tested.
+> **Status: version v7.9 (last tested 2027-01-01), tested on Windows 11 (x86).** The same `mod.dll` supports the Chinese and English editions. The table under "Status" says what was tested.
 
 ## Status
 
-Tested on Windows 11; last test date: 2026-12-29.
+Tested on Windows 11; last test date: 2027-01-01.
 
 | | |
 |---|---|
@@ -193,10 +201,14 @@ Tested on Windows 11; last test date: 2026-12-29.
 | ModMenu on-screen button (`$150`) | Tested (2026-12-29) |
 | Hotkey and value config (`mod.ini`) | Tested (2026-12-29) |
 | Several boxes at once (limit 4) | Tested (2026-12-29) |
+| No drop and no charge while paused or minimized to the background | Tested (2027-01-01) |
+| Gift overlay hidden and animation frozen while paused | Tested (2027-01-01) |
+| No longer topmost; other windows can cover it | Tested (2027-01-01) |
 
 Known limitations:
 
-- Works only in the **tank**; the hotkey is ignored and the button is hidden in the virtual tank and while the store is open.
+- Works only in the **tank**; the hotkey is ignored and the button is hidden in the virtual tank and while the store is open. The same applies while the game is paused, minimized or in the background (`G` and the ModMenu button do nothing, no shells are charged) and the gift overlay hides.
+- The gift overlay is an owned window of the game window and is not top-most: other programs' windows and the game's own dialogs can cover it.
 - At most 4 boxes at once (`GIFT_MAX 4`); with no free box slot nothing drops and no shells are charged (the 150 shells are taken only once a slot is claimed).
 - Requires the universal loader (`wsock32.dll`) to load; it cannot be dropped into the game folder on its own.
 - The on-screen button needs ModMenu installed separately; without it only the `G` hotkey exists.
@@ -252,6 +264,8 @@ Mods are programs that run inside the game: only install mods from people you tr
 - **Rewards** — 8 fish kinds (weighted by price), 24 pets, 8 aliens (bad drop, they eat fish), a coin burst (silver coins up to chests), and a rare jackpot of 5 chests.
 - **Config** — `HotKeyVk`, `GiftsPerPress` (1–8), `KeepFedMode`, `HungerIgnoreAliens`; `[Drops]` four switches; `[Weights]` family weights; `[Coins]` burst size and types; `[Jackpot]` chance. Every key is documented in the `mod.ini` comments.
 - **On-screen button** — with ModMenu installed, a `$150` gift button appears at the top-left of the tank; clicking it equals pressing `G`.
+- **Pause / foreground guard** — no drop and no charge while the game is paused, minimized or in another window; the gift overlay hides while paused.
+- **Covering and layering** — the overlay is an owned window of the game window (no global top-most); other windows can cover it.
 - **Both editions** — the same `mod.dll` works on the Chinese and English editions.
 - **Logging** — a separate log per run, with crash capture (SEH) and stage markers.
 - **Online page** — [az20060827.github.io/giftbox-mod](https://az20060827.github.io/giftbox-mod/) (Chinese/English switch on the page).
@@ -283,9 +297,11 @@ The game has no mod support, so this project uses the loader + DLL approach:
 - **Hunger patch**: with `HungerIgnoreAliens=1`, 14 hunger check points are byte-patched using the address table; off by default.
 - **ModMenu interface**: `include/modmenu_api.h` defines the shared memory layout; GiftBox registers with trigger 6, price `$150` and a 58×60 icon, then polls for clicks.
 
+- **Pause and foreground checks** — before spawning, the mod checks `Board::mPause` (CN `Board+0xAC` / EN `Board+0x94`) and whether the game is foreground (the foreground window's root owner equals the game window); if either fails the drop is refused, and the keyboard hook applies the same check first. The overlay is an owned window of the game with no `WS_EX_TOPMOST`.
+
 ## Roadmap
 
-Done: v1–v4 box animation and native drops; v5 config; v6 rarity weights from the game's store prices, keep-fed option; v7.7 Chinese/English dual build; v7.8 dedicated log; v7.9 one log file per launch. Next and later: [to be filled in: later plans].
+Done: v1–v4 box animation and native drops; v5 config; v6 rarity weights from the game's store prices, keep-fed option; v7.7 Chinese/English dual build; v7.8 dedicated log; v7.9 one log file per launch; fix in this build: no drop when paused or in the background, no global top-most, gift overlay hidden while paused. Next and later: [to be filled in: later plans].
 
 ## Related projects
 
