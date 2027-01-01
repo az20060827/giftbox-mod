@@ -3,7 +3,7 @@
 **简体中文** · [English](#english)
 
 <p align="center">
-  <a href="https://github.com/az20060827/giftbox-mod/releases/latest"><img src="https://img.shields.io/badge/release-v7.9-blue" alt="Latest release"></a>
+  <a href="https://github.com/az20060827/giftbox-mod/releases/latest"><img src="https://img.shields.io/badge/release-v8.0-blue" alt="Latest release"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue" alt="License: MIT"></a>
   <img src="https://img.shields.io/badge/platform-Windows%2011%20x86-0078D6" alt="Platform: Windows 11 x86">
   <a href="https://az20060827.github.io/giftbox-mod/"><img src="https://img.shields.io/badge/%E5%9C%A8%E7%BA%BF%E4%BB%8B%E7%BB%8D-%E7%BD%91%E9%A1%B5-5865F2" alt="网页"></a>
@@ -20,11 +20,11 @@
 
 非官方同人项目。本项目与 PopCap Games、EA 及其授权方无关，也未获其认可。*Insaniquarium* 及其美术、名称和商标归其所有者所有（© PopCap Games / EA）。本项目**不包含任何游戏文件：你需要自己持有正版游戏。**
 
-> **状态：版本 v7.9（最近测试日期：2027-01-01），测试平台 Windows 11（x86）。** 同一个 `mod.dll` 支持中文版与英文版。下面「状态」一节的表格说明具体测了什么。
+> **状态：版本 v8.0（最近测试日期：2027-01-02），测试平台 Windows 11（x86）。** 同一个 `mod.dll` 支持中文版与英文版。下面「状态」一节的表格说明具体测了什么。
 
 ## 状态
 
-测试平台：Windows 11；最近一次测试日期：2027-01-01。
+测试平台：Windows 11；最近一次测试日期：2027-01-02。
 
 | | |
 |---|---|
@@ -34,14 +34,14 @@
 | ModMenu 屏幕按钮（`$150`） | 已测试（2026-12-29） |
 | 热键与数值配置（`mod.ini`） | 已测试（2026-12-29） |
 | 同时多个礼盒（上限 4） | 已测试（2026-12-29） |
-| 暂停 / 最小化到后台时不投放、不扣贝壳 | 已测试（2027-01-01） |
-| 暂停时礼盒 overlay 隐藏、动画冻结 | 已测试（2027-01-01） |
-| 不再全局置顶，其他窗口可盖住 | 已测试（2027-01-01） |
+| 暂停 / 最小化到后台时不投放、不扣贝壳 | 已测试（2027-01-02） |
+| 礼盒画进游戏画面（OBS 游戏采集可录制） | 已测试（2027-01-02，中文版 + Steam 英文版） |
+| 暂停时礼盒冻结、随游戏画面隐藏 | 已测试（2027-01-02） |
 
 已知限制：
 
-- 只在**鱼缸**里生效：虚拟缸、商店界面打开时不响应热键，按钮也不显示；游戏暂停、最小化或切到别的程序时也不响应（`G` 与 ModMenu 按钮都不掉盒、不扣贝壳），礼盒 overlay 隐藏。
-- 礼盒 overlay 是游戏窗口的从属窗口，不设全局置顶：其他程序窗口和游戏自己的弹窗能盖住它。
+- 只在**鱼缸**里生效：虚拟缸、商店界面打开时不响应热键，按钮也不显示；游戏暂停、最小化或切到别的程序时也不响应（`G` 与 ModMenu 按钮都不掉盒、不扣贝壳），礼盒随游戏画面冻结。
+- 礼盒画在游戏画面里（不是独立窗口）：被游戏窗口盖住的东西同样盖住礼盒，游戏暂停或失焦时随画面一起冻结。
 - 同时最多 4 个礼盒（`GIFT_MAX 4`）；没有空盒槽时不掉盒，也不扣贝壳（只有抢到空槽才扣 150）。
 - 依赖通用加载器（`wsock32.dll`）才能加载，不能单独放进游戏目录。
 - 屏幕按钮需要另装 ModMenu；不装时只有 `G` 热键。
@@ -50,7 +50,7 @@
 
 ## 获取方式
 
-已发布：**[下载最新的 GiftBox-v7.9.zip](https://github.com/az20060827/giftbox-mod/releases/latest)**。zip 内含 `mods\GiftBox\`（`mod.dll`、`mod.txt`、`mod.ini`）和安装说明；通用加载器需另外从 [insaniquarium-mod-loader](https://github.com/az20060827/insaniquarium-mod-loader) 下载。也可以[自己构建](#构建方法)。
+已发布：**[下载最新的 GiftBox-v8.0.zip](https://github.com/az20060827/giftbox-mod/releases/latest)**。zip 内含 `mods\GiftBox\`（`mod.dll`、`mod.txt`、`mod.ini`、`sprites\\` 礼盒图）和安装说明；通用加载器需另外从 [insaniquarium-mod-loader](https://github.com/az20060827/insaniquarium-mod-loader) 下载。也可以[自己构建](#构建方法)。
 
 你需要自己持有的正版 **《怪怪水族箱》中文版或 *Insaniquarium* 英文版**，已安装并至少运行过一次，系统为 Windows 11。
 
@@ -84,6 +84,7 @@
 ## 数据存放位置
 
 - 设置：`<游戏目录>\mods\GiftBox\mod.ini`。改完保存，重启游戏生效；各项含义见文件里的注释。
+- 可选素材：`mods\GiftBox\sprites\gift_closed.png`、`gift_open.png`（RGBA，任意尺寸，缺失时用内置图）。
 - 日志：`<游戏目录>\logs\giftbox_YYYYMMDD_HHMMSS.log`，每次启动写一个新文件；游戏目录不可写时回退到 `.\logs\`。
 - ModMenu 共享内存（装了 ModMenu 时）：`Local\ModMenu_Registry`、`Local\ModMenu_Selection`、`Local\ModMenu_Selection_Event`，只在内存中，随进程结束消失。
 - 存档：留在游戏自己的位置，本 Mod 不写入。
@@ -97,8 +98,9 @@ Mod 是运行在游戏进程里的程序：只安装你信任的人做的 Mod。
 - **奖励**：鱼 8 种（按价格自动分配权重）、宠物 24 种、海怪 8 种（负面掉落，会吃鱼）、金币爆发（银币到宝箱）、头奖（一次 5 个宝箱，罕见）。
 - **配置**：`HotKeyVk`、`GiftsPerPress`（1–8）、`KeepFedMode`、`HungerIgnoreAliens`；`[Drops]` 四类开关；`[Weights]` 各类权重；`[Coins]` 数量与币种；`[Jackpot]` 概率。每项含义写在 `mod.ini` 的注释里。
 - **屏幕按钮**：装了 ModMenu 后，鱼缸左上角多一个 `$150` 礼盒按钮，点它等同按 `G`。
-- **暂停/前台保护**：游戏暂停、最小化或切到其他程序时不掉盒也不扣贝壳；暂停时礼盒 overlay 隐藏。
-- **遮挡与层级**：overlay 是游戏窗口的从属窗口（owner），不设全局置顶，其他程序窗口能盖住它。
+- **游戏内绘制**：礼盒直接画进游戏自己的画面（不是独立窗口），OBS「游戏采集」可以直接录到。
+- **暂停/前台保护**：游戏暂停、最小化或切到其他程序时不掉盒也不扣贝壳；暂停时礼盒随游戏画面冻结隐藏。
+- **可选外置素材**：`mods\GiftBox\sprites\gift_closed.png` / `gift_open.png` 直接替换礼盒图（GDI+ 解码 PNG，任意尺寸），缺失时用内置精灵。
 - **双版本**：中文版与英文版共用同一个 `mod.dll`。
 - **日志**：每次运行写独立日志，带崩溃捕获（SEH）与阶段标记。
 - **在线介绍页**：[az20060827.github.io/giftbox-mod](https://az20060827.github.io/giftbox-mod/)（网页内切换中/英文）。
@@ -126,15 +128,16 @@ build.bat
 - **加载器**：一个名为 `wsock32.dll` 的代理 DLL，由游戏自己加载，再从 `mods\<名字>\` 读取 `mod.dll`（加载器本身在另一个仓库）。
 - **地址解析**：`include/gameprofile.h` 按当前进程（中文版或英文版 exe）给出同一组游戏函数与补丁点的地址，一份 `mod.dll` 同时支持两种版本。
 - **热键**：worker 线程轮询 `GetAsyncKeyState`（只认 `WM_KEYUP` 边沿）；扣费走 `UserProfile::AddShells`，生成走游戏原生函数——鱼 `Board::Spawn*Bought`、宠物 `Board::SpawnPetDispatcher`（另有 `Board::KeyChar` 沙盒与贝壳折算回退）、海怪与头奖箱 `Board::SpawnThing`、钱币 `Board::SpawnMoneyCoin`。
-- **盒子动画**：单独的 overlay 线程维护一个小弹窗，用颜色键 + 自绘方式按「下落 → 落地 → 开盒 → 爆开」状态机逐帧绘制；精灵在加载时烘焙（近黑像素改成品红键色），`WM_PAINT` 只做一次 `SRCCOPY`。生成奖励仍在 worker 线程完成，overlay 通过 `WM_APP` 消息通知它。
+- **盒子动画**：按「下落 → 落地 → 开盒 → 爆开」状态机逐帧推进，生成奖励仍在 worker 线程完成，绘制回调通过线程消息通知它。
 - **饥饿补丁**：`HungerIgnoreAliens=1` 时按地址表对 14 处饥饿判断点做字节修改；默认关闭。
-- **与 ModMenu 的接口**：`include/modmenu_api.h` 定义共享内存布局；GiftBox 启动时用按钮编号（trigger）6、价格 `$150` 和 58×60 图标注册，之后轮询点击。
-
-- **暂停与前台判断**：投放前检查 `Board::mPause`（中文版 `Board+0xAC` / 英文版 `Board+0x94`）和游戏是否在前台（`GetForegroundWindow()` 的 root owner 是否等于游戏窗口），任一不满足即拒绝；键盘钩子同样先过滤。overlay 不设 `WS_EX_TOPMOST`，以游戏窗口为 owner。
+- **与 ModMenu 的接口**：`include/modmenu_api.h` 定义共享内存布局；GiftBox 启动时用按钮编号（trigger）6、价格 `$150` 和图标注册，之后轮询点击。
+- **绘制**：挂钩鱼缸的绘制例程（Board 虚表槽 26），把礼盒精灵烘焙成游戏 `MemoryImage`，在游戏绘制时用游戏自己的 `BltRotated` 画进游戏画面——不是独立窗口，OBS「游戏采集」能录到；hook 先调原绘制再画礼盒。ModMenu 先挂了同一个槽时自动链式接管。
+- **素材**：礼盒图优先读 `mods\GiftBox\sprites\gift_closed.png` / `gift_open.png`（GDI+ 解码），缺失时用内置 24bpp DIB（`gift_sprites.h`，预缩放 + 近黑色转透明）。
+- **暂停与前台判断**：投放前检查 `Board::mPause`（中文版 `Board+0xAC` / 英文版 `Board+0x94`）和游戏是否在前台（`GetForegroundWindow()` 的 root owner 是否等于游戏窗口），任一不满足即拒绝；键盘钩子同样先过滤。
 
 ## 路线图
 
-已完成：v1–v4 礼盒动画与原生掉落；v5 配置项；v6 按游戏商店价格定稀有度权重、keep-fed 选项；v7.7 中英双版本；v7.8 独立日志；v7.9 每次启动写一个日志文件；本版修复：暂停或切后台不投放、去掉全局置顶、暂停时隐藏礼盒 overlay。接下来：[待补充：后续计划]。
+已完成：v1–v4 礼盒动画与原生掉落；v5 配置项；v6 按游戏商店价格定稀有度权重、keep-fed 选项；v7.7 中英双版本；v7.8 独立日志；v7.9 每次启动写一个日志文件；v8.0 礼盒画进游戏画面（OBS 游戏采集可录制）、外置 sprites 素材、与 ModMenu 的绘制钩子链式兼容。接下来：[待补充：后续计划]。
 
 ## 相关项目
 
@@ -151,10 +154,11 @@ Bug 反馈：请提交到本仓库的 [Issues](https://github.com/az20060827/gif
 ## 仓库结构
 
 ```
+sprites/               gift_closed.png、gift_open.png（可被 mods\GiftBox\sprites\ 同名文件替换）
 src/                   giftbox.cpp、build.bat、gift_sprites.h、gb_menuicon.h
 include/               gameprofile.h（中/英文版地址表）、modmenu_api.h（按钮注册接口）
 docs/                  在线介绍页（index.html、style.css、assets/）
-mod.dll                已编译的 v7.9 二进制
+mod.dll                已编译的 v8.0 二进制
 mod.txt                Mod 名称与仓库地址
 mod.ini                默认配置（热键、掉落、权重、金币、头奖），内含注释
 LICENSE                MIT
@@ -187,11 +191,11 @@ MIT（[LICENSE](LICENSE)），只覆盖本项目的源码、工具和文档；�
 
 Unofficial fan project. Not affiliated with or endorsed by PopCap Games, EA, or their licensors. *Insaniquarium*, its art, names, and trademarks belong to their owners (© PopCap Games / EA). This project **contains no game files: you need your own licensed copy of the game.**
 
-> **Status: version v7.9 (last tested 2027-01-01), tested on Windows 11 (x86).** The same `mod.dll` supports the Chinese and English editions. The table under "Status" says what was tested.
+> **Status: version v8.0 (last tested 2027-01-02), tested on Windows 11 (x86).** The same `mod.dll` supports the Chinese and English editions. The table under "Status" says what was tested.
 
 ## Status
 
-Tested on Windows 11; last test date: 2027-01-01.
+Tested on Windows 11; last test date: 2027-01-02.
 
 | | |
 |---|---|
@@ -201,14 +205,14 @@ Tested on Windows 11; last test date: 2027-01-01.
 | ModMenu on-screen button (`$150`) | Tested (2026-12-29) |
 | Hotkey and value config (`mod.ini`) | Tested (2026-12-29) |
 | Several boxes at once (limit 4) | Tested (2026-12-29) |
-| No drop and no charge while paused or minimized to the background | Tested (2027-01-01) |
-| Gift overlay hidden and animation frozen while paused | Tested (2027-01-01) |
-| No longer topmost; other windows can cover it | Tested (2027-01-01) |
+| No drop and no charge while paused or minimized to the background | Tested (2027-01-02) |
+| Boxes drawn into the game's framebuffer (recordable by OBS game capture) | Tested (2027-01-02, Chinese + Steam English) |
+| Boxes freeze with the game picture while paused | Tested (2027-01-02) |
 
 Known limitations:
 
-- Works only in the **tank**; the hotkey is ignored and the button is hidden in the virtual tank and while the store is open. The same applies while the game is paused, minimized or in the background (`G` and the ModMenu button do nothing, no shells are charged) and the gift overlay hides.
-- The gift overlay is an owned window of the game window and is not top-most: other programs' windows and the game's own dialogs can cover it.
+- Works only in the **tank**; the hotkey is ignored and the button is hidden in the virtual tank and while the store is open. The same applies while the game is paused, minimized or in the background (`G` and the ModMenu button do nothing, no shells are charged) and the boxes freeze with the game picture.
+- Boxes are drawn into the game's own framebuffer (in-memory images), not a separate window: OBS "game capture" records them, and anything that covers the game covers the boxes too.
 - At most 4 boxes at once (`GIFT_MAX 4`); with no free box slot nothing drops and no shells are charged (the 150 shells are taken only once a slot is claimed).
 - Requires the universal loader (`wsock32.dll`) to load; it cannot be dropped into the game folder on its own.
 - The on-screen button needs ModMenu installed separately; without it only the `G` hotkey exists.
@@ -217,7 +221,7 @@ Known limitations:
 
 ## Getting it
 
-Released: **[download the latest GiftBox-v7.9.zip](https://github.com/az20060827/giftbox-mod/releases/latest)**. The zip contains `mods\GiftBox\` (`mod.dll`, `mod.txt`, `mod.ini`) and an install note; the universal loader is a separate download from [insaniquarium-mod-loader](https://github.com/az20060827/insaniquarium-mod-loader). Or [build it yourself](#building).
+Released: **[download the latest GiftBox-v8.0.zip](https://github.com/az20060827/giftbox-mod/releases/latest)**. The zip contains `mods\GiftBox\` (`mod.dll`, `mod.txt`, `mod.ini`, `sprites\\` box art) and an install note; the universal loader is a separate download from [insaniquarium-mod-loader](https://github.com/az20060827/insaniquarium-mod-loader). Or [build it yourself](#building).
 
 You need your own licensed copy of **《怪怪水族箱》 (Chinese) or *Insaniquarium* (English)**, installed and run at least once, on Windows 11.
 
@@ -251,6 +255,7 @@ Your saves, achievements and records never leave your computer.
 ## Where your data goes
 
 - Settings: `<game folder>\mods\GiftBox\mod.ini`. Save and restart the game; each key is documented in the comments.
+- Optional art: `mods\GiftBox\sprites\gift_closed.png` and `gift_open.png` (RGBA, any size; built-in sprites are used when missing).
 - Logs: `<game folder>\logs\giftbox_YYYYMMDD_HHMMSS.log`, a new file per launch; falls back to `.\logs\` if the game folder is not writable.
 - ModMenu shared memory (with ModMenu installed): `Local\ModMenu_Registry`, `Local\ModMenu_Selection`, `Local\ModMenu_Selection_Event` — memory only, gone when the process exits.
 - Saves: stay where the game keeps them; this mod does not write them.
@@ -264,8 +269,9 @@ Mods are programs that run inside the game: only install mods from people you tr
 - **Rewards** — 8 fish kinds (weighted by price), 24 pets, 8 aliens (bad drop, they eat fish), a coin burst (silver coins up to chests), and a rare jackpot of 5 chests.
 - **Config** — `HotKeyVk`, `GiftsPerPress` (1–8), `KeepFedMode`, `HungerIgnoreAliens`; `[Drops]` four switches; `[Weights]` family weights; `[Coins]` burst size and types; `[Jackpot]` chance. Every key is documented in the `mod.ini` comments.
 - **On-screen button** — with ModMenu installed, a `$150` gift button appears at the top-left of the tank; clicking it equals pressing `G`.
-- **Pause / foreground guard** — no drop and no charge while the game is paused, minimized or in another window; the gift overlay hides while paused.
-- **Covering and layering** — the overlay is an owned window of the game window (no global top-most); other windows can cover it.
+- **In-game drawing** — boxes are drawn into the game's own framebuffer (not a separate window), so OBS "game capture" records them directly.
+- **Pause / foreground guard** — no drop and no charge while the game is paused, minimized or in another window; boxes freeze with the game picture while paused.
+- **Optional external art** — `mods\GiftBox\sprites\gift_closed.png` / `gift_open.png` replace the box sprites directly (GDI+ PNG decode, any size); built-in sprites are used when missing.
 - **Both editions** — the same `mod.dll` works on the Chinese and English editions.
 - **Logging** — a separate log per run, with crash capture (SEH) and stage markers.
 - **Online page** — [az20060827.github.io/giftbox-mod](https://az20060827.github.io/giftbox-mod/) (Chinese/English switch on the page).
@@ -293,15 +299,15 @@ The game has no mod support, so this project uses the loader + DLL approach:
 - **Loader**: a proxy DLL named `wsock32.dll`, loaded by the game itself, which then loads `mod.dll` from `mods\<name>\` (the loader lives in its own repository).
 - **Address lookup**: `include/gameprofile.h` supplies the same set of game function and patch addresses for the current process (Chinese or English exe), so one `mod.dll` serves both editions.
 - **Hotkey**: a worker thread polls `GetAsyncKeyState` (accepts only the `WM_KEYUP` edge); the charge goes through `UserProfile::AddShells`, and spawning uses the game's own functions — fish `Board::Spawn*Bought`, pets `Board::SpawnPetDispatcher` (with a `Board::KeyChar` sandbox and shell-payout fallback), aliens and jackpot chests `Board::SpawnThing`, coins `Board::SpawnMoneyCoin`.
-- **Box animation**: a separate overlay thread keeps a small popup window and draws the fall → land → open → burst state machine frame by frame with a colour key; sprites are baked at load (near-black pixels repainted with the magenta key colour) and `WM_PAINT` does a single `SRCCOPY`. Rewards are still spawned on the worker thread; the overlay notifies it via `WM_APP` messages.
+- **Box animation**: the draw hook (Board vtable slot 26) bakes the box sprites into game `MemoryImage`s and draws them with the game's own `BltRotated` inside the game's framebuffer — not a separate window, so OBS "game capture" records it; the hook calls the original draw first. When ModMenu hooked the slot first, the hooks chain.
+- **Sprites**: the box art prefers `mods\GiftBox\sprites\gift_closed.png` / `gift_open.png` (GDI+ decode) and falls back to the built-in 24bpp DIBs (`gift_sprites.h`, pre-scaled with near-black made transparent). Rewards are still spawned on the worker thread.
 - **Hunger patch**: with `HungerIgnoreAliens=1`, 14 hunger check points are byte-patched using the address table; off by default.
-- **ModMenu interface**: `include/modmenu_api.h` defines the shared memory layout; GiftBox registers with trigger 6, price `$150` and a 58×60 icon, then polls for clicks.
-
-- **Pause and foreground checks** — before spawning, the mod checks `Board::mPause` (CN `Board+0xAC` / EN `Board+0x94`) and whether the game is foreground (the foreground window's root owner equals the game window); if either fails the drop is refused, and the keyboard hook applies the same check first. The overlay is an owned window of the game with no `WS_EX_TOPMOST`.
+- **ModMenu interface**: `include/modmenu_api.h` defines the shared memory layout; GiftBox registers with trigger 6, price `$150` and an icon, then polls for clicks.
+- **Pause and foreground checks**: before spawning, the mod checks `Board::mPause` (CN `Board+0xAC` / EN `Board+0x94`) and whether the game is foreground (the foreground window's root owner equals the game window); if either fails the drop is refused, and the keyboard hook applies the same check first.
 
 ## Roadmap
 
-Done: v1–v4 box animation and native drops; v5 config; v6 rarity weights from the game's store prices, keep-fed option; v7.7 Chinese/English dual build; v7.8 dedicated log; v7.9 one log file per launch; fix in this build: no drop when paused or in the background, no global top-most, gift overlay hidden while paused. Next and later: [to be filled in: later plans].
+Done: v1–v4 box animation and native drops; v5 config; v6 rarity weights from the game's store prices, keep-fed option; v7.7 Chinese/English dual build; v7.8 dedicated log; v7.9 one log file per launch; v8.0 boxes drawn into the game's own framebuffer (recordable by OBS game capture), external sprites, hook chaining with ModMenu's draw hook. Next and later: [to be filled in: later plans].
 
 ## Related projects
 
@@ -318,10 +324,11 @@ Bug reports: file them at this repository's [Issues](https://github.com/az200608
 ## Repository layout
 
 ```
+sprites/               gift_closed.png, gift_open.png (mods\GiftBox\sprites\ overrides them)
 src/                   giftbox.cpp, build.bat, gift_sprites.h, gb_menuicon.h
 include/               gameprofile.h (CN/EN address table), modmenu_api.h (button registration API)
 docs/                  online page (index.html, style.css, assets/)
-mod.dll                compiled v7.9 binary
+mod.dll                compiled v8.0 binary
 mod.txt                mod name and repository URL
 mod.ini                default config (hotkey, drops, weights, coins, jackpot) with comments
 LICENSE                MIT

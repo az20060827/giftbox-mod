@@ -30,6 +30,8 @@
 // payout fallback, coins via UserProfile::AddShells.
 
 #include <windows.h>
+#include <gdiplus.h>
+using namespace Gdiplus;   // GdiplusStartup, Ok
 #include <stdio.h>
 #include <stdarg.h>
 #include <math.h>
@@ -42,6 +44,7 @@
 #pragma comment(lib, "user32.lib")
 #pragma comment(lib, "kernel32.lib")
 #pragma comment(lib, "gdi32.lib")
+#pragma comment(lib, "gdiplus.lib")
 
 // ---------------------------------------------------------------- logging
 // v7.8: dedicated GiftBox log (user request):
@@ -1252,6 +1255,425 @@ static BOOL AnyGiftActive() {
 static HWND g_ov;                          // overlay window (created later)
 #define WM_GB_VIS (WM_APP + 0x51)          // w=1 show, w=0 hide
 
+// ---------------------------------------------------------------- in-game renderer (v8.0)
+// Draw the gift boxes INSIDE the game's own frame instead of the layered
+// overlay window: a Sexy::MemoryImage (created with the game's own
+// constructor, filled with our BGRA pixels) is blitted through
+// Image::BltRotated from a Board::Draw (vtable slot 26) hook - the same
+// native path ZumaPet proved on the CN build
+// (zumapet-mod/src/zuma_native_render.cpp).  What lands on the game's own
+// surface is recorded by OBS game capture.
+//   CN: MemoryImage ctor 0x5584E0, vtable 0x699E3C
+//   EN: MemoryImage ctor 0x45DA10, vtable 0x5B13B4 (from the exe's RTTI)
+// The ctor writes its vtable, so a wrong address is detected before the
+// image object is used.
+#define ING_IMG_SIZE       0x70
+#define ING_IMG_W_OFF      0x24
+#define ING_IMG_H_OFF      0x28
+#define ING_IMG_BITS_OFF   0x38
+#define ING_GFX_IMAGE_OFF  0x04
+#define ING_GFX_CLIP_OFF   0x20
+#define ING_GFX_MODE_OFF   0x44
+#define ING_SLOT_BLT       11
+#define ING_SLOT_BITS      25
+#define ING_SLOT_DRAW      26
+#define ING_SLOT_CREATE    30
+#define ING_SLOT_GETBITS   31
+#define ING_SLOT_SETMODE   32
+#define ING_RING_PX        96
+
+typedef void (__thiscall *IngCtorFn)(void*, void*);
+typedef void (__thiscall *IngCreateFn)(void*, int, int);
+typedef void* (__thiscall *IngGetBitsFn)(void*);
+typedef void (__thiscall *IngSetModeFn)(void*, int, int);
+typedef void (__thiscall *IngVoidFn)(void*);
+typedef void (__thiscall *IngDrawFn)(void*, void*);
+struct IngRect  { int x, y, w, h; };
+// Sexy::Color is four ints (16 bytes), NOT four bytes - a 4-byte struct here
+// made BltRotated read garbage as the multiply colour (grey/washed-out box).
+struct IngColor { int r, g, b, a; };
+typedef void (__thiscall *IngBltFn)(void*, void*, float, float,
+                                    const IngRect*, const IngRect*,
+                                    const IngColor*, int, double, float, float);
+
+static volatile BOOL g_ingOk;          // images built -> overlay window unused
+static BOOL g_ingTried;
+static BOOL g_ingAttached;
+static BOOL g_ingLogOnce;
+static u32  g_ingBase;
+static u32  g_ingImgSize;
+static void* g_ingOrigDraw;
+static void* g_ingImg[SPR_COUNT];
+static int   g_ingW[SPR_COUNT], g_ingH[SPR_COUNT];
+static void* g_ingRing;
+static unsigned char* g_ingRingBuf;
+static CRITICAL_SECTION g_giftCS;
+static BOOL g_giftCSInit;
+
+static BOOL IngReadable(const void* p, size_t n) {
+    uintptr_t a = (uintptr_t)p, end = a + n;
+    if (!a || end < a) return FALSE;
+    while (a < end) {
+        MEMORY_BASIC_INFORMATION mbi;
+        if (!VirtualQuery((const void*)a, &mbi, sizeof(mbi))) return FALSE;
+        if (mbi.State != MEM_COMMIT) return FALSE;
+        if (mbi.Protect & (PAGE_NOACCESS | PAGE_GUARD)) return FALSE;
+        a = (uintptr_t)mbi.BaseAddress + mbi.RegionSize;
+    }
+    return TRUE;
+}
+
+// Raw sprite (40-byte BITMAPINFOHEADER + 24bpp rows, stored R,G,B, top-down)
+// -> straight-alpha BGRA for the game image.  Pre-scale + key rules are the
+// same as BakeSprite (v4.8.x), but keyed pixels become alpha 0 instead of
+// the magenta colour key.
+static unsigned char* BakeIngPixels(const unsigned char* dib, int w, int h,
+                                    int scalePct, int* outW, int* outH) {
+    const BITMAPINFOHEADER* bh = (const BITMAPINFOHEADER*)dib;
+    int stride = ((w * 3 + 3) / 4) * 4;
+    unsigned char* buf = (unsigned char*)malloc((size_t)stride * h);
+    if (!buf) return NULL;
+    memcpy(buf, dib + sizeof(BITMAPINFOHEADER), (size_t)stride * h);
+    HBITMAP hdst = NULL;
+    BOOL bufIsDib = FALSE;
+    if (scalePct < 100) {
+        int nw = w * scalePct / 100, nh = h * scalePct / 100;
+        int ns = ((nw * 3 + 3) / 4) * 4;
+        BITMAPINFOHEADER si = *bh;
+        si.biBitCount = 24; si.biCompression = BI_RGB;
+        si.biHeight = -h; si.biSizeImage = stride * h;
+        BITMAPINFOHEADER so = si;
+        so.biWidth = nw; so.biHeight = -nh; so.biSizeImage = ns * nh;
+        HDC sdc = GetDC(NULL);
+        void *sbitsRaw = NULL, *sbitsOut = NULL;
+        HBITMAP hsrc = CreateDIBSection(sdc, (const BITMAPINFO*)&si,
+                                        DIB_RGB_COLORS, &sbitsRaw, NULL, 0);
+        HBITMAP hdst2 = CreateDIBSection(sdc, (const BITMAPINFO*)&so,
+                                         DIB_RGB_COLORS, &sbitsOut, NULL, 0);
+        BOOL ok = FALSE;
+        if (hsrc && sbitsRaw && hdst2 && sbitsOut) {
+            memcpy(sbitsRaw, buf, (size_t)stride * h);
+            HDC mdc = CreateCompatibleDC(sdc);
+            HDC dst = CreateCompatibleDC(sdc);
+            HGDIOBJ o1 = SelectObject(mdc, hsrc);
+            HGDIOBJ o2 = SelectObject(dst, hdst2);
+            SetStretchBltMode(dst, HALFTONE);
+            SetBrushOrgEx(dst, 0, 0, NULL);
+            ok = StretchBlt(dst, 0, 0, nw, nh, mdc, 0, 0, w, h, SRCCOPY);
+            SelectObject(mdc, o1);
+            SelectObject(dst, o2);
+            DeleteDC(mdc);
+            DeleteDC(dst);
+        }
+        if (hsrc) DeleteObject(hsrc);
+        ReleaseDC(NULL, sdc);
+        if (ok) {
+            free(buf);
+            buf = (unsigned char*)sbitsOut;
+            bufIsDib = TRUE;
+            hdst = hdst2;
+            w = nw; h = nh; stride = ns;
+        } else {
+            if (hdst2) DeleteObject(hdst2);
+            LOGS("ING", "sprite prescale failed, using 100%%");
+        }
+    }
+    unsigned char* out = (unsigned char*)malloc((size_t)w * h * 4);
+    if (out) {
+        for (int y = 0; y < h; y++) {
+            const unsigned char* row = buf + (size_t)y * stride;
+            unsigned char* o = out + (size_t)y * w * 4;
+            for (int x = 0; x < w; x++) {
+                const unsigned char* px = row + x * 3;
+                unsigned char r = px[0], g = px[1], b = px[2];
+                BOOL key = (b <= 4 && g <= 4 && r <= 4) ||
+                           (r == b && g <= 12 && r <= 120);
+                if (key) { o[0] = o[1] = o[2] = o[3] = 0; }
+                else { o[0] = b; o[1] = g; o[2] = r; o[3] = 255; }
+                o += 4;
+            }
+        }
+        *outW = w; *outH = h;
+    }
+    if (bufIsDib) { if (hdst) DeleteObject(hdst); }
+    else free(buf);
+    return out;
+}
+
+static void* IngMakeImage(u32 app, int w, int h, const unsigned char* bgra) {
+    u32 base = g_ingBase;
+    u32 ctor = base + (g_gp->en ? 0x5DA10u : 0x1584E0u);
+    u32 expected = base + (g_gp->en ? 0x1B13B4u : 0x299E3Cu);
+    u32 obj = (u32)(uintptr_t)HeapAlloc(GetProcessHeap(), HEAP_ZERO_MEMORY, ING_IMG_SIZE);
+    if (!obj) return NULL;
+    ((IngCtorFn)(uintptr_t)ctor)((void*)(uintptr_t)obj, (void*)(uintptr_t)app);
+    if (Rd32(obj) != expected) {
+        LOGS("ING", "MemoryImage ctor check FAILED: vptr=%08X want %08X", Rd32(obj), expected);
+        return NULL;
+    }
+    ((IngCreateFn)(uintptr_t)Rd32(expected + ING_SLOT_CREATE * 4))((void*)(uintptr_t)obj, w, h);
+    ((IngGetBitsFn)(uintptr_t)Rd32(expected + ING_SLOT_GETBITS * 4))((void*)(uintptr_t)obj);
+    ((IngSetModeFn)(uintptr_t)Rd32(expected + ING_SLOT_SETMODE * 4))((void*)(uintptr_t)obj, 1, 1);
+    u32 iw = Rd32(obj + ING_IMG_W_OFF), ih = Rd32(obj + ING_IMG_H_OFF);
+    u32 bits = Rd32(obj + ING_IMG_BITS_OFF);
+    if (iw != (u32)w || ih != (u32)h || !bits ||
+        !IngReadable((void*)(uintptr_t)bits, (size_t)w * h * 4)) {
+        LOGS("ING", "MemoryImage bad: %ux%u bits=%08X (want %dx%d)", iw, ih, bits, w, h);
+        return NULL;
+    }
+    memcpy((void*)(uintptr_t)bits, bgra, (size_t)w * h * 4);
+    ((IngVoidFn)(uintptr_t)Rd32(expected + ING_SLOT_BITS * 4))((void*)(uintptr_t)obj);
+    return (void*)(uintptr_t)obj;
+}
+
+// ---- external sprite files: mods\GiftBox\sprites\*.png (GDI+, alpha kept) ----
+static ULONG_PTR g_gdipToken = 0;
+static BOOL GdipInit(void) {
+    if (g_gdipToken) return TRUE;
+    GdiplusStartupInput in;
+    in.GdiplusVersion = 1; in.DebugEventCallback = NULL;
+    in.SuppressBackgroundThread = FALSE; in.SuppressExternalCodecs = FALSE;
+    return GdiplusStartup(&g_gdipToken, &in, NULL) == Ok;
+}
+// Loads a PNG into a top-down BGRA buffer (per-pixel alpha preserved). Caller frees.
+static unsigned char* LoadPngBgra(const char* path, int* outW, int* outH) {
+    *outW = *outH = 0;
+    if (!GdipInit()) return NULL;
+    WCHAR wpath[MAX_PATH * 2];
+    if (!MultiByteToWideChar(CP_ACP, 0, path, -1, wpath, MAX_PATH * 2)) return NULL;
+    Bitmap bmp(wpath, FALSE);
+    if (bmp.GetLastStatus() != Ok) return NULL;
+    const UINT w = bmp.GetWidth(), h = bmp.GetHeight();
+    unsigned char* out = NULL;
+    if (w && h && w <= 512 && h <= 512) {
+        Rect r(0, 0, (INT)w, (INT)h);
+        BitmapData bd;
+        if (bmp.LockBits(&r, ImageLockModeRead, PixelFormat32bppARGB, &bd) == Ok) {
+            out = (unsigned char*)malloc((size_t)w * h * 4);
+            if (out) for (UINT y = 0; y < h; y++)
+                memcpy(out + (size_t)y * w * 4,
+                       (const unsigned char*)bd.Scan0 + (INT_PTR)y * bd.Stride, (size_t)w * 4);
+            bmp.UnlockBits(&bd);
+        }
+    }
+    if (out) { *outW = (int)w; *outH = (int)h; }
+    return out;
+}
+// mods\GiftBox\sprites\<name>: absolute (next to the game exe) first, then relative.
+static BOOL LoadModSprite(const char* name, unsigned char** bgra, int* w, int* h) {
+    char exe[MAX_PATH]; exe[0] = 0;
+    char path[MAX_PATH * 2];
+    DWORD n = GetModuleFileNameA(NULL, exe, MAX_PATH);
+    if (n > 0 && n < MAX_PATH) {
+        char* slash = strrchr(exe, '\\');
+        if (slash) {
+            *slash = 0;
+            sprintf(path, "%s\\mods\\GiftBox\\sprites\\%s", exe, name);
+            *bgra = LoadPngBgra(path, w, h);
+            if (*bgra) return TRUE;
+        }
+    }
+    sprintf(path, "mods\\GiftBox\\sprites\\%s", name);
+    *bgra = LoadPngBgra(path, w, h);
+    return *bgra != NULL;
+}
+
+static BOOL IngInitImages(u32 app) {
+    static const char* const kPngName[SPR_GIFT_OPEN + 1] = { "gift_closed.png", "gift_open.png" };
+    for (int i = 0; i < SPR_COUNT; i++) {
+        const BITMAPINFOHEADER* bh = (const BITMAPINFOHEADER*)kSpr[i].dib;
+        int w0 = bh->biWidth, h0 = -bh->biHeight;
+        int pct = (i == SPR_GIFT_CLOSED || i == SPR_GIFT_OPEN) ? 75 : 100;
+        int w = 0, h = 0;
+        unsigned char* bgra = NULL;
+        if (i <= SPR_GIFT_OPEN) {
+            if (LoadModSprite(kPngName[i], &bgra, &w, &h))
+                LOGS("ING", "sprite %d from file %s %dx%d", i, kPngName[i], w, h);
+            else
+                LOGS("ING", "sprite %d: %s missing, using built-in", i, kPngName[i]);
+        }
+        if (!bgra) {
+        bgra = BakeIngPixels(kSpr[i].dib, w0, h0, pct, &w, &h);
+        if (!bgra) { LOGS("ING", "bake %d failed", i); return FALSE; }
+        }
+        if (i == SPR_GIFT_CLOSED && GetEnvironmentVariableA("GIFTBOX_INGTEST", NULL, 0)) {
+            // debug swatch: red | green | blue | white | grey | red@50% alpha
+            static const unsigned char sw[6][4] = {
+                {0,0,255,255},{0,255,0,255},{255,0,0,255},{255,255,255,255},
+                {128,128,128,255},{0,0,255,128}};
+            for (int y = 0; y < h; y++) for (int x = 0; x < w; x++)
+                memcpy(bgra + ((size_t)y * w + x) * 4, sw[(x * 6) / w], 4);
+        }
+        g_ingImg[i] = IngMakeImage(app, w, h, bgra);
+        free(bgra);
+        if (!g_ingImg[i]) { LOGS("ING", "image %d failed", i); return FALSE; }
+        g_ingW[i] = w; g_ingH[i] = h;
+    }
+    g_ingRingBuf = (unsigned char*)calloc((size_t)ING_RING_PX * ING_RING_PX * 4, 1);
+    if (g_ingRingBuf)
+        g_ingRing = IngMakeImage(app, ING_RING_PX, ING_RING_PX, g_ingRingBuf);
+    LOGS("ING", "in-game images ready: closed %dx%d open %dx%d ring=%s",
+         g_ingW[SPR_GIFT_CLOSED], g_ingH[SPR_GIFT_CLOSED],
+         g_ingW[SPR_GIFT_OPEN], g_ingH[SPR_GIFT_OPEN],
+         g_ingRing ? "ok" : "none");
+    return TRUE;
+}
+
+static void IngFillRing(int radius) {
+    const int S = ING_RING_PX, c = S / 2;
+    memset(g_ingRingBuf, 0, (size_t)S * S * 4);
+    for (int y = 0; y < S; y++) {
+        for (int x = 0; x < S; x++) {
+            float dx = (float)(x - c), dy = (float)(y - c);
+            float d = sqrtf(dx * dx + dy * dy);
+            float a = 0.0f;
+            if (d >= radius - 1.0f && d <= radius + 1.0f) a = 1.0f;
+            else if (d >= radius - 2.0f && d < radius - 1.0f) a = d - (radius - 2.0f);
+            else if (d > radius + 1.0f && d <= radius + 2.0f) a = (radius + 2.0f) - d;
+            if (a <= 0.0f) continue;
+            unsigned char* o = g_ingRingBuf + ((size_t)y * S + x) * 4;
+            o[0] = 210; o[1] = 255; o[2] = 255;   // B,G,R -> RGB(255,255,210)
+            o[3] = (unsigned char)(a * 255.0f + 0.5f);
+        }
+    }
+    u32 ring = (u32)(uintptr_t)g_ingRing;
+    u32 bits = Rd32(ring + ING_IMG_BITS_OFF);
+    if (bits && IngReadable((void*)(uintptr_t)bits, (size_t)S * S * 4)) {
+        memcpy((void*)(uintptr_t)bits, g_ingRingBuf, (size_t)S * S * 4);
+        u32 rvt = Rd32(ring);
+        if (rvt) ((IngVoidFn)(uintptr_t)Rd32(rvt + ING_SLOT_BITS * 4))((void*)(uintptr_t)ring);
+    }
+}
+
+static void IngDrawGifts(void* graphics) {
+    u32 gfx = (u32)(uintptr_t)graphics;
+    if (!IngReadable((void*)(uintptr_t)gfx, 0x48)) return;
+    u32 dest = Rd32(gfx + ING_GFX_IMAGE_OFF);
+    if (!dest) return;
+    u32 dvt = Rd32(dest);
+    if (dvt < g_ingBase || dvt >= g_ingBase + g_ingImgSize) return;
+    u32 blt = Rd32(dvt + ING_SLOT_BLT * 4);
+    if (blt < g_ingBase || blt >= g_ingBase + g_ingImgSize) return;
+    IngRect clip;
+    clip.x = (int)Rd32(gfx + ING_GFX_CLIP_OFF);
+    clip.y = (int)Rd32(gfx + ING_GFX_CLIP_OFF + 4);
+    clip.w = (int)Rd32(gfx + ING_GFX_CLIP_OFF + 8);
+    clip.h = (int)Rd32(gfx + ING_GFX_CLIP_OFF + 12);
+    if (clip.w <= 0 || clip.h <= 0) { clip.x = 0; clip.y = 0; clip.w = 640; clip.h = 480; }
+    int mode = (int)Rd32(gfx + ING_GFX_MODE_OFF);
+    IngColor white = { 255, 255, 255, 255 };
+
+    if (!g_ingLogOnce) {
+        g_ingLogOnce = TRUE;
+        LOGS("ING", "first in-game draw: graphics=%08X dest=%08X dvt=%08X blt=%08X mode=%d clip=%d,%d,%d,%d",
+             gfx, dest, dvt, blt, mode, clip.x, clip.y, clip.w, clip.h);
+    }
+    Gift snap[GIFT_MAX];
+    if (g_giftCSInit) EnterCriticalSection(&g_giftCS);
+    memcpy(snap, g_gifts, sizeof(snap));
+    if (g_giftCSInit) LeaveCriticalSection(&g_giftCS);
+
+    DWORD now = GetTickCount();
+    for (int i = 0; i < GIFT_MAX; i++) {
+        Gift& g = snap[i];
+        if (!g.active) continue;
+        int gw = g_ingW[SPR_GIFT_CLOSED], gh = g_ingH[SPR_GIFT_CLOSED];
+        if (g.phase < 2) {
+            IngRect src = { 0, 0, gw, gh };
+            ((IngBltFn)(uintptr_t)blt)((void*)(uintptr_t)dest, g_ingImg[SPR_GIFT_CLOSED],
+                g.x, g.y, &src, &clip, &white, mode, 0.0, gw * 0.5f, gh * 0.5f);
+        } else {
+            int ow = g_ingW[SPR_GIFT_OPEN], oh = g_ingH[SPR_GIFT_OPEN];
+            IngRect src = { 0, 0, ow, oh };
+            ((IngBltFn)(uintptr_t)blt)((void*)(uintptr_t)dest, g_ingImg[SPR_GIFT_OPEN],
+                g.x - 5.0f, g.y + gh - oh + 6.0f, &src, &clip, &white, mode, 0.0,
+                ow * 0.5f, oh * 0.5f);
+            DWORD age = now - g.phaseTick;
+            if (age < 250 && g_ingRing) {
+                int rc = ING_RING_PX / 2;
+                int cx = (int)g.x + gw / 2 - rc;
+                int cy = (int)g.y + gh / 2 - rc;
+                IngFillRing(10 + (int)age * 2 / 5);
+                IngRect rsrc = { 0, 0, ING_RING_PX, ING_RING_PX };
+                ((IngBltFn)(uintptr_t)blt)((void*)(uintptr_t)dest, g_ingRing,
+                    (float)cx, (float)cy, &rsrc, &clip, &white, mode, 0.0,
+                    (float)rc, (float)rc);
+            }
+        }
+    }
+}
+
+static void __fastcall IngBoardDrawHook(void* self, void* unused, void* graphics) {
+    (void)unused;
+    if (g_ingOrigDraw)
+        ((IngDrawFn)g_ingOrigDraw)(self, graphics);
+    if (!g_ingOk || !graphics) return;
+    if (!AnyGiftActive()) return;
+    if (BoardPaused() || !GameIsForeground()) return;
+    IngDrawGifts(graphics);
+}
+
+static void IngAttach() {
+    if (g_ingAttached) return;
+    u32 board = GetBoard();
+    if (!board) return;
+    u32 vt = Rd32(board);
+    if (vt < g_ingBase || vt >= g_ingBase + g_ingImgSize) return;
+    if (!IngReadable((void*)(uintptr_t)vt, 0x80)) return;
+    u32 orig = Rd32(vt + ING_SLOT_DRAW * 4);
+    if (orig < g_ingBase || orig >= g_ingBase + g_ingImgSize) {
+        // Another mod (ModMenu) may already have hooked this slot; chain on.
+        MEMORY_BASIC_INFORMATION mbi;
+        if (!VirtualQuery((void*)(uintptr_t)orig, &mbi, sizeof(mbi)) ||
+            mbi.State != MEM_COMMIT ||
+            !(mbi.Protect & (PAGE_EXECUTE | PAGE_EXECUTE_READ | PAGE_EXECUTE_READWRITE))) {
+            LOGS("ING", "board vt=%08X slot26=%08X not a code pointer - no hook", vt, orig);
+            return;
+        }
+        LOGS("ING", "slot 26 already hooked by another module (%08X) - chaining", orig);
+    }
+    DWORD oldp = 0;
+    if (!VirtualProtect((void*)(uintptr_t)(vt + ING_SLOT_DRAW * 4), 4, PAGE_READWRITE, &oldp)) {
+        LOGS("ING", "VirtualProtect vtable failed gle=%u", (unsigned)GetLastError());
+        return;
+    }
+    *(volatile u32*)(uintptr_t)(vt + ING_SLOT_DRAW * 4) = (u32)(uintptr_t)&IngBoardDrawHook;
+    VirtualProtect((void*)(uintptr_t)(vt + ING_SLOT_DRAW * 4), 4, oldp, &oldp);
+    g_ingOrigDraw = (void*)(uintptr_t)orig;
+    g_ingAttached = TRUE;
+    LOGS("ING", "board vt=%08X hooked: Draw slot 26 %08X -> %08X",
+         vt, orig, (u32)(uintptr_t)&IngBoardDrawHook);
+}
+
+// called from the overlay thread's 33 ms WM_TIMER
+static void IngTick() {
+    if (!g_ingOk) {
+        if (g_ingTried) return;
+        u32 app = AppGlobal();
+        if (!app || !GetBoard()) return;     // wait until a tank exists
+        g_ingTried = TRUE;
+        g_ingBase = (u32)(uintptr_t)GetModuleHandleA(NULL);
+        g_ingImgSize = 0;
+        {
+            IMAGE_DOS_HEADER* dos = (IMAGE_DOS_HEADER*)(uintptr_t)g_ingBase;
+            if (dos && dos->e_magic == IMAGE_DOS_SIGNATURE) {
+                IMAGE_NT_HEADERS* nt = (IMAGE_NT_HEADERS*)(uintptr_t)(g_ingBase + dos->e_lfanew);
+                if (nt && nt->Signature == IMAGE_NT_SIGNATURE)
+                    g_ingImgSize = nt->OptionalHeader.SizeOfImage;
+            }
+        }
+        LOGS("ING", "init: base=%08X size=%08X app=%08X board=%08X profile=%s",
+             g_ingBase, g_ingImgSize, app, GetBoard(), g_gp->name);
+        if (!IngInitImages(app)) {
+            LOGS("ING", "in-game renderer unavailable - keeping the overlay window");
+            return;
+        }
+        g_ingOk = TRUE;
+        if (g_ov && IsWindow(g_ov)) PostMessageA(g_ov, WM_GB_VIS, 0, 0);
+    }
+    if (!g_ingAttached) IngAttach();
+}
+
 // called every WM_TIMER (~33ms) on the overlay thread
 static void TickGifts() {
     // v4.8.3 coin diag: 1s after a drop, dump the coin object's own fields
@@ -1292,7 +1714,9 @@ static void TickGifts() {
     if (!board || mode > 4) {
         BOOL had = AnyGiftActive();
         if (had) LOGS("DESTROY", "scene gate: clearing active gift boxes (board=%08X mode=%u)", board, mode);
+        if (g_giftCSInit) EnterCriticalSection(&g_giftCS);
         memset(g_gifts, 0, sizeof(g_gifts));
+        if (g_giftCSInit) LeaveCriticalSection(&g_giftCS);
         if (g_ov && IsWindow(g_ov)) {
             if (had || IsWindowVisible(g_ov)) {
                 InvalidateRect(g_ov, NULL, FALSE);
@@ -1312,9 +1736,11 @@ static void TickGifts() {
         g_lastTick = now;
         return;
     }
-    // in-tank: make sure the overlay is visible again
-    if (g_ov && IsWindow(g_ov) && !IsWindowVisible(g_ov))
+    // in-tank: make sure the overlay is visible again (overlay mode only -
+    // once the in-game renderer is up the window stays hidden)
+    if (!g_ingOk && g_ov && IsWindow(g_ov) && !IsWindowVisible(g_ov))
         PostMessageA(g_ov, WM_GB_VIS, 1, 0);
+    if (g_giftCSInit) EnterCriticalSection(&g_giftCS);
     for (int i = 0; i < GIFT_MAX; i++) {
         Gift& g = g_gifts[i];
         if (!g.active) continue;
@@ -1368,6 +1794,7 @@ static void TickGifts() {
             }
         }
     }
+    if (g_giftCSInit) LeaveCriticalSection(&g_giftCS);
 }
 
 // ---------------------------------------------------------------- overlay
@@ -1432,23 +1859,26 @@ static LRESULT CALLBACK OvProc(HWND h, UINT m, WPARAM w, LPARAM l) {
     case WM_ERASEBKGND:
         return 1;   // we paint the key colour ourselves - no flicker erase
     case WM_GB_VIS:
+        if (g_ingOk) w = 0;              // in-game renderer owns the drawing
         ShowWindow(h, w ? SW_SHOWNOACTIVATE : SW_HIDE);
         if (w) InvalidateRect(h, NULL, FALSE);
         return 0;
     case WM_TIMER: {
         RepositionOverlay();
+        IngTick();
         BOOL had = AnyGiftActive();
         TickGifts();
         BOOL now = AnyGiftActive();
         // v7.6: repaint on the tick that retires the LAST box too - otherwise
         // the overlay keeps the previous frame and the open box stays forever
         // ("开完之后总剩一个打开的礼盒不消失").
-        if (had || now) InvalidateRect(h, NULL, FALSE);
+        if (!g_ingOk && (had || now)) InvalidateRect(h, NULL, FALSE);
         return 0;
     }
     case WM_PAINT: {
         PAINTSTRUCT ps;
         HDC dc = BeginPaint(h, &ps);
+        if (g_ingOk) { EndPaint(h, &ps); return 0; }
         HBRUSH key = CreateSolidBrush(CK_KEY);
         FillRect(dc, &ps.rcPaint, key);    // colorkey: fully transparent
         DeleteObject(key);
@@ -1539,7 +1969,7 @@ static DWORD WINAPI OverlayThread(LPVOID) {
              (unsigned)GetCurrentProcessId(), (unsigned)(uintptr_t)&OnGameMoved,
              (unsigned)(uintptr_t)weh, weh ? "OK" : "FAILED");
     }
-    ShowWindow(g_ov, SW_SHOWNOACTIVATE);
+    if (!g_ingOk) ShowWindow(g_ov, SW_SHOWNOACTIVATE);
 
     // FULL pump - the v2.7 fix: TranslateMessage + DispatchMessage
     MSG msg;
@@ -1740,7 +2170,7 @@ BOOL WINAPI DllMain(HINSTANCE hinst, DWORD reason, LPVOID) {
         LOGS("HOOK", "SetUnhandledExceptionFilter proc=%08X old=%08X (installed)",
              (unsigned)(uintptr_t)&CrashFilter, (unsigned)(uintptr_t)oldFilter);
         LOGS("BOOT", "log file: %s", g_logPath);
-        LOGS("BOOT", "=== GiftBox v7.9 dual-build (CN+EN) start base=%08X ===",
+        LOGS("BOOT", "=== GiftBox v8.0 dual-build (CN+EN) start base=%08X ===",
             (unsigned)(uintptr_t)GetModuleHandleA(NULL));
         LoadConfig();
         g_gp = GamePickProfile();
@@ -1748,6 +2178,8 @@ BOOL WINAPI DllMain(HINSTANCE hinst, DWORD reason, LPVOID) {
         InstallSpawnTable();
         RegisterWithModMenu();
         g_seed = GetTickCount() ^ GetCurrentProcessId();
+        InitializeCriticalSection(&g_giftCS);
+        g_giftCSInit = TRUE;
         g_killEvt = CreateEventA(NULL, TRUE, FALSE, NULL);
         CreateThread(NULL, 0, WorkerProc, NULL, 0, NULL);
         CreateThread(NULL, 0, OverlayThread, NULL, 0, NULL);
